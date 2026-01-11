@@ -1,4 +1,4 @@
-10;rgb:cccc/cccc/cccc# Lab - HomeLab Manager Script
+# Lab - HomeLab Manager Script
 
 A simple bash script to manage Docker Compose services in a homelab.
 
