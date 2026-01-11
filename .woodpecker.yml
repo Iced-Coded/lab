@@ -1,0 +1,38 @@
+pipeline:
+  syntax-check:
+    image: bash:latest
+    commands:
+      - bash -n lab
+      - echo "Syntax check passed"
+
+  spellcheck:
+    image: koalaman/spellcheck-alpine:stable
+    commands:
+      - spellcheck lab
+      - echo "Spellcheck passed"
+
+  test-help:
+    image: bash:latest
+    commands:
+      - chmod +x lab
+      - ./lab | grep "HomeLab Manager"
+      - echo "Help output works"
+
+  test-config:
+    image: bash:latest
+    commands:
+      - chmod +x lab
+      - export HOME=/tmp/test-home
+      - mkdir -p $HOME
+      - ./lab list | grep "No services configured"
+      - echo "Config creation works"
+
+  test-add-service:
+    image: docker:latest
+    commands:
+      - chmod +x lab
+      - export -p $HOME/test-service
+      - echo "version: '3'" > $HOME/test-service/compose.yaml
+      - ./lab add testservice $HOME/test-service
+      - ./lab list | grep "testservice"
+      - echo "Service creation works"
