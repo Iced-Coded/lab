@@ -10,6 +10,8 @@ declare -A SERVICES
 while IFS='=' read -r key value; do
   [[ -z "$key" || "$key" =~ ^# ]] && continue
   value="${value//\"/}"
+  # Expand $HOME in the value
+  value="${value/\$HOME/$HOME}"
   SERVICES["$key"]="$value"
 done < "$CONFIG_FILE"
 
@@ -64,7 +66,7 @@ add_service() {
 
   if [ ! -f "$path/compose.yaml" ] && [ ! -f "$path/docker-compose.yaml" ] && [ ! -f "$path/compose.yml" ] && [ ! -f "$path/docker-compose.yml" ]; then
     echo "No Docker Compose file found at $path"
-    read -p "Add anyway? (y/n): " confirm
+    read -r -p "Add anyway? (y/n): " confirm
     [[ "$confirm" != "y" ]] && return 1
   fi
 
@@ -193,7 +195,8 @@ backup_service() {
   fi
 
   mkdir -p "$BACKUP_DIR"
-  local backup_file="$BACKUP_DIR/${service}-$(date +%Y%m%d-%H%M%S).tar.gz"
+  local backup_file
+  backup_file="$BACKUP_DIR/${service}-$(date +%Y%m%d-%H%M%S).tar.gz"
 
   tar -czf "$backup_file" -C "$(dirname "${SERVICES[$service]}")" "$(basename "${SERVICES[$service]}")"
   echo "Backup successfully created: $backup_file"
@@ -202,13 +205,13 @@ backup_service() {
 SERVICE=${2:-all}
 
 case "$1" in
-  start) start_service $SERVICE ;;
-  stop) stop_service $SERVICE ;;
-  restart) stop_service $SERVICE && sleep 2 && start_service $SERVICE ;;
+  start) start_service "$SERVICE" ;;
+  stop) stop_service "$SERVICE" ;;
+  restart) stop_service "$SERVICE" && sleep 2 && start_service "$SERVICE" ;;
   status) docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" ;;
-  logs) show_logs $SERVICE ;;
-  update) update_service $SERVICE ;;
-  backup) backup_service $SERVICE ;;
+  logs) show_logs "$SERVICE" ;;
+  update) update_service "$SERVICE" ;;
+  backup) backup_service "$SERVICE" ;;
   add) add_service "$2" "$3" ;;
   remove) remove_service "$2" ;;
   list) list_services ;;
