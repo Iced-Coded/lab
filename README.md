@@ -47,3 +47,10 @@ lab config                 # Show configuration file
 
 - Docker & Docker Compose
 - Bash
+
+## Mirrors
+
+I provide couple of mirrors:
+
+- [git.984893.xyz (MAIN MIRROR)](https://git.984893.xyz/alex/lab)
+- [GitHub](https://github.com/Iced-Coded/lab)
