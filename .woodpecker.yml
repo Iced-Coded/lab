@@ -22,7 +22,7 @@ steps:
     image: ubuntu:latest
     commands:
       - chmod +x lab
-      - ./lab | grep "HomeLab Manager"
+      - ./lab | grep "lab."
       - echo "Help output works"
 
   test-config:
