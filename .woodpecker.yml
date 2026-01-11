@@ -3,6 +3,7 @@ when:
       include:
         - lab
         - .woodpecker.yml
+        - lab-completion.bash
 
 steps:
   syntax-check:
