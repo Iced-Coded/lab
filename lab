@@ -1,0 +1,78 @@
+#!/bin/bash
+
+show_help() {
+  cat << EOF
+HomeLab Manager
+
+Usage: lab [command] [service]
+
+Commands:
+  start [service]   - Start service(s)
+  stop [service]    - Stop service(s)
+  restart [service] - Restart service(s)
+  logs [service]    - Show logs
+  status            - Show all running services
+  update [service]  - Update service(s)
+  backup            - Backup Forgejo data
+
+Services:
+  all       - All services (default)
+  dashdot   - Dashdot monitoring
+  forgejo   - Forgejo git
+
+Examples
+  lab start
+  lab stop dashdot
+  lab logs forgejo
+  lab update all
+EOF
+}
+
+SERVICE=${2:-all}
+
+start_service() {
+  case $1 in
+    dashdot) cd ~/dashdot && docker compose up -d ;;
+    forgejo) cd ~/forgejo && docker compose up -d ;;
+    all)
+      cd ~/dashdot && docker compose up -d
+      cd ~/forgejo && docker compose up -d
+      ;;
+  esac
+}
+
+stop_service() {
+  case $1 in
+    dashdot) cd ~/dashdot && docker compose down ;;
+    forgejo) cd ~/forgejo && docker compose down ;;
+    all)
+      cd ~/dashdot && docker compose down
+      cd ~/forgejo && docker compose down
+      ;;
+  esac
+}
+
+case "$1" in
+  start) start_service $SERVICE ;;
+  stop) stop_service $SERVICE ;;
+  restart) stop_service $SERVICE && sleep 2 && start_service $SERVICE ;;
+  status) docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" ;;
+  logs)
+    case $SERVICE in
+      dashdot) docker compose -f ~/dashdot/compose.yaml logs -f ;;
+      forgejo) docker compose -f ~/forgejo/compose.yaml logs -f ;;
+    esac
+    ;;
+  update)
+    case $SERVICE in
+      dashdot) cd ~/dashdot && docker compose pull && docker compose up -d ;;
+      forgejo) cd ~/forgejo && docker compose pull && docker compose up -d ;;
+      all)
+        cd ~/dashdot && docker compose pull && docker compose up -d
+        cd ~/forgejo && docker compose pull && docker compose up -d
+        ;;
+    esac
+    ;;
+  backup) tar -czf ~/backups/forgejo-$(date +%Y%m%d).tar.gz ~/forgejo/data;;
+  *) show_help ;;
+esac
