@@ -1,78 +1,217 @@
 #!/bin/bash
 
+CONFIG_FILE="$HOME/.labrc"
+
+if [ ! -f "$CONFIG_FILE" ]; then
+  touch "$CONFIG_FILE"
+fi
+
+declare -A SERVICES
+while IFS='=' read -r key value; do
+  [[ -z "$key" || "$key" =~ ^# ]] && continue
+  value="${value//\"/}"
+  SERVICES["$key"]="$value"
+done < "$CONFIG_FILE"
+
+BACKUP_DIR="${SERVICES[BACKUP_DIR]:-$HOME/backups}"
+
 show_help() {
   cat << EOF
+
 HomeLab Manager
 
-Usage: lab [command] [service]
+Usage: lab [command] [service] [path]
 
 Commands:
-  start [service]   - Start service(s)
-  stop [service]    - Stop service(s)
-  restart [service] - Restart service(s)
-  logs [service]    - Show logs
-  status            - Show all running services
-  update [service]  - Update service(s)
-  backup            - Backup Forgejo data
+  start [service]     - Start service(s)
+  stop [service]      - Stop service(s)
+  restart [service]   - Restart service(s)
+  logs [service]      - Show logs
+  status              - Show all running services
+  update [service]    - Update service(s)
+  backup [service]    - Backup service data
 
-Services:
-  all       - All services (default)
-  dashdot   - Dashdot monitoring
-  forgejo   - Forgejo git
+  add <service> <path>   - Add a new service
+  remove <service>       - Remove a service
+  list                   - List all configured services
+  config                 - Show configuration file
 
 Examples
+  lab add forgejo ~/forgejo
   lab start
-  lab stop dashdot
+  lab stop forgejo
   lab logs forgejo
-  lab update all
+  lab list
+
 EOF
 }
 
-SERVICE=${2:-all}
+add_service() {
+  local name="$1"
+  local path="$2"
+
+  if [ -z "$name" ] || [ -z "$path" ]; then
+    echo "Usage: lab add <service> <path>"
+    return 1
+  fi
+
+  path="${path/#\~/$HOME}"
+
+  if [ ! -d "$path" ]; then
+    echo "Directory $path doesn't exist"
+    return 1
+  fi
+
+  if [ ! -f "$path/compose.yaml" ] && [ ! -f "$path/docker-compose.yaml" ] && [ ! -f "$path/compose.yml" ] && [ ! -f "$path/docker-compose.yml" ]; then
+    echo "No Docker Compose file found at $path"
+    read -p "Add anyway? (y/n): " confirm
+    [[ "$confirm" != "y" ]] && return 1
+  fi
+
+  echo "$name=\"$path\"" >> "$CONFIG_FILE"
+  echo "Successfully added service: $name -> $path"
+  echo "Run 'lab start $name' to start it"
+}
+
+remove_service() {
+  local name="$1"
+
+  if [ -z "$name" ]; then
+    echo 'Usage: lab remove <service>'
+    return 1
+  fi
+
+  if [ -z "${SERVICES[$name]}" ]; then
+    echo "Error: Service '$name' not found"
+    return 1
+  fi
+
+  sed -i "/^$name=/d" "$CONFIG_FILE"
+  echo "Successfully removed service: $name"
+}
+
+list_services() {
+  if [ ${#SERVICES[@]} -eq 0 ]; then
+    echo "No services configured yet."
+    echo 'Add a service with: lab add <name> <path>'
+    return
+  fi
+
+  echo
+  echo "Configured Services:"
+  echo
+  for service in "${!SERVICES[@]}"; do
+    [[ "$service" == "BACKUP_DIR" ]] && continue
+    printf "  %-15s %s\n" "$service" "${SERVICES[$service]}"
+  done
+  echo
+  echo "Backup Directory: $BACKUP_DIR"
+  echo
+}
 
 start_service() {
-  case $1 in
-    dashdot) cd ~/dashdot && docker compose up -d ;;
-    forgejo) cd ~/forgejo && docker compose up -d ;;
-    all)
-      cd ~/dashdot && docker compose up -d
-      cd ~/forgejo && docker compose up -d
-      ;;
-  esac
+  local service="$1"
+
+  if [ "$service" == "all" ]; then
+    for svc in "${!SERVICES[@]}"; do
+      [[ "$svc" == "BACKUP_DIR" ]] && continue
+      echo "Starting $svc..."
+      cd "${SERVICES[$svc]}" && docker compose up -d
+    done
+  else
+    if [ -z "${SERVICES[$service]}" ]; then
+      echo "Service '$service' not found. Run 'lab list' to see available services."
+      return 1
+    fi
+    cd "${SERVICES[$service]}" && docker compose up -d
+  fi
 }
 
 stop_service() {
-  case $1 in
-    dashdot) cd ~/dashdot && docker compose down ;;
-    forgejo) cd ~/forgejo && docker compose down ;;
-    all)
-      cd ~/dashdot && docker compose down
-      cd ~/forgejo && docker compose down
-      ;;
-  esac
+  local service="$1"
+
+  if [ "$service" == "all" ]; then
+    for svc in "${!SERVICES[@]}"; do
+      [[ "$svc" == "BACKUP_DIR" ]] && continue
+      echo "Stopping $svc..."
+      cd "${SERVICES[$svc]}" && docker compose down
+    done
+  else
+    if [ -z "${SERVICES[$service]}" ]; then
+      echo "Service '$service' not found"
+      return 1
+    fi
+    cd "${SERVICES[$service]}" && docker compose down
+  fi
 }
+
+show_logs() {
+  local service="$1"
+
+  if [ -z "$service" ] || [ "$service" == "all" ]; then
+    echo 'Specify a service: lab logs <service>'
+    return 1
+  fi
+
+  if [ -z "${SERVICES[$service]}" ]; then
+    echo "Service '$service' not found"
+    return 1
+  fi
+
+  docker compose -f "${SERVICES[$service]}/compose.yml" logs -f
+}
+
+update_service() {
+  local service="$1"
+
+  if [ "$service" == "all" ]; then
+    for svc in "${!SERVICES[@]}"; do
+      [[ "$svc" == "BACKUP_DIR" ]] && continue
+      echo "Updating $svc..."
+      cd "${SERVICES[$svc]}" && docker compose pull && docker compose up -d
+    done
+  else
+    if [ -z "${SERVICES[$service]}" ]; then
+      echo "Service '$service' not found"
+      return 1
+    fi
+    cd "${SERVICES[$service]}" && docker compose pull && docker compose up -d
+  fi
+}
+
+backup_service() {
+  local service="$1"
+
+  if [ -z "$service" ]; then
+    echo 'Specify a service to backup: lab backup <service>'
+    return 1
+  fi
+
+  if [ -z "${SERVICES[$service]}" ]; then
+    echo "Service '$service' not found"
+    return 1
+  fi
+
+  mkdir -p "$BACKUP_DIR"
+  local backup_file="$BACKUP_DIR/${service}-$(date +%Y%m%d-%H%M%S).tar.gz"
+
+  tar -czf "$backup_file" -C "$(dirname "${SERVICES[$service]}")" "$(basename "${SERVICES[$service]}")"
+  echo "Backup successfully created: $backup_file"
+}
+
+SERVICE=${2:-all}
 
 case "$1" in
   start) start_service $SERVICE ;;
   stop) stop_service $SERVICE ;;
   restart) stop_service $SERVICE && sleep 2 && start_service $SERVICE ;;
   status) docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" ;;
-  logs)
-    case $SERVICE in
-      dashdot) docker compose -f ~/dashdot/compose.yaml logs -f ;;
-      forgejo) docker compose -f ~/forgejo/compose.yaml logs -f ;;
-    esac
-    ;;
-  update)
-    case $SERVICE in
-      dashdot) cd ~/dashdot && docker compose pull && docker compose up -d ;;
-      forgejo) cd ~/forgejo && docker compose pull && docker compose up -d ;;
-      all)
-        cd ~/dashdot && docker compose pull && docker compose up -d
-        cd ~/forgejo && docker compose pull && docker compose up -d
-        ;;
-    esac
-    ;;
-  backup) tar -czf ~/backups/forgejo-$(date +%Y%m%d).tar.gz ~/forgejo/data;;
+  logs) show_logs $SERVICE ;;
+  update) update_service $SERVICE ;;
+  backup) backup_service $SERVICE ;;
+  add) add_service "$2" "$3" ;;
+  remove) remove_service "$2" ;;
+  list) list_services ;;
+  config) cat "$CONFIG_FILE" ;;
   *) show_help ;;
 esac
