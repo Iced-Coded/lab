@@ -1,3 +1,5 @@
+![](https://ci.codeberg.org/api/badges/15998/status.svg)
+
 # lab. - HomeLab Manager Script
 
 A simple bash script to manage Docker Compose services in a homelab.
