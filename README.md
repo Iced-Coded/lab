@@ -1,29 +1,42 @@
-# Lab - HomeLab Manager Script
+10;rgb:cccc/cccc/cccc# Lab - HomeLab Manager Script
 
 A simple bash script to manage Docker Compose services in a homelab.
 
 ## Installation
 
+### Automatic Installation
+
 ```bash
-sudo cp lab /usr/local/bin/
-sudo chmod +x /usr/local/bin/lab
+curl -sL https://codeberg.org/Iced-Coded/lab/raw/branch/main/install.sh | bash
+```
+
+### Manual Installation
+
+```bash
+curl -sL https://codeberg.org/Iced-Coded/lab/raw/branch/main/lab -o lab
+sudo install -m 755 lab /usr/local/bin/lab
 ```
 
 ## Usage
 
 ```bash
-lab start [service]    # Start service(s)
-lab stop [service]     # Stop service(s)
-lab restart [service]  # Restart service(s)
-lab logs [service]     # Show logs
-lab status             # Show running containers
-lab update [service]   # Update service(s)
-lab backup             # Backup data
+lab start [service]        # Start service(s)
+lab stop [service]         # Stop service(s)
+lab restart [service]      # Restart service(s)
+lab logs [service]         # Show logs
+lab status                 # Show running containers
+lab update [service]       # Update service(s)
+lab backup [service]       # Backup data
 ```
 
 ## Customization
 
-Edit the script to add your own services and paths.
+```bash
+lab add [service] [path]   # Add a new service
+lab remove [service]       # Remove a service
+lab list                   # List all available services
+lab config                 # Show configuration file
+```
 
 ## Requirements
 
