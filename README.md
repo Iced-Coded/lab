@@ -14,7 +14,10 @@ curl -sL https://codeberg.org/Iced-Coded/lab/raw/branch/main/install.sh | bash
 
 ```bash
 curl -sL https://codeberg.org/Iced-Coded/lab/raw/branch/main/lab -o lab
+curl -sL https://codeberg.org/Iced-Coded/lab/raw/branch/main/lab-completion.bash -o lab-completion.bash
+
 sudo install -m 755 lab /usr/local/bin/lab
+sudo install -m 644 lab-completion.bash /usr/share/bash-completion/completions/lab
 ```
 
 ## Usage
