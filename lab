@@ -158,7 +158,7 @@ show_logs() {
   local service="$1"
 
   if [ -z "$service" ] || [ "$service" == "all" ]; then
-    echo -e '${RED}Specify a service: lab logs <service>${NC}'
+    echo -e "${RED}Specify a service: lab logs <service>${NC}"
     return 1
   fi
 
@@ -192,7 +192,7 @@ backup_service() {
   local service="$1"
 
   if [ -z "$service" ]; then
-    echo -e '${RED}Specify a service to backup: lab backup <service>${NC}'
+    echo -e "${RED}Specify a service to backup: lab backup <service>${NC}"
     return 1
   fi
 
