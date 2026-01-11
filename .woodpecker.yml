@@ -1,6 +1,6 @@
 steps:
   syntax-check:
-    image: bash:alpine
+    image: bash:latest
     commands:
       - bash -n lab
       - echo "Syntax check passed"
@@ -12,14 +12,14 @@ steps:
       - echo "ShellCheck passed"
 
   test-help:
-    image: bash:alpine
+    image: ubuntu:latest
     commands:
       - chmod +x lab
       - ./lab | grep "HomeLab Manager"
       - echo "Help output works"
 
   test-config:
-    image: bash:alpine
+    image: ubuntu:latest
     commands:
       - chmod +x lab
       - export HOME=/tmp/test-home
@@ -28,7 +28,7 @@ steps:
       - echo "Config creation works"
 
   test-add-service:
-    image: bash:alpine
+    image: ubuntu:latest
     commands:
       - chmod +x lab
       - export HOME=/tmp/test-home
